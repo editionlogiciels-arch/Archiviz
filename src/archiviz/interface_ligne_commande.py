@@ -18,7 +18,7 @@ console = Console()
 
 
 @click.group()
-@click.version_option(version="0.1.0")
+@click.version_option(version="0.1.1")
 def cli():
     """Archiviz - Visualisation interactive et en temps réel de l'architecture de projets logiciels."""
     pass
@@ -195,7 +195,7 @@ def analyser(repertoire):
 @cli.command()
 def version():
     """Affiche la version d'Archiviz."""
-    console.print("[bold blue]Archiviz[/bold blue] version [green]0.1.0[/green]")
+    console.print("[bold blue]Archiviz[/bold blue] version [green]0.1.1[/green]")
 
 
 def main():

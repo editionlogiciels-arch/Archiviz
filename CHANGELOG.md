@@ -2,6 +2,12 @@
 
 Tous les changements notables dans ce projet seront documentés dans ce fichier.
 
+## [0.1.1] - 2026-06-25
+
+### Modifié
+- Licence changée de Proprietary vers MIT (open source)
+- Interface web : passage en thème clair, corrections d'affichage des modules
+
 ## [0.1.0] - 2026-06-24
 
 ### Ajouté
