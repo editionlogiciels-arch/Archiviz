@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archiviz - Visualisation d'Architecture</title>
+    <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/vis-network.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary:    #f5f6fa;
+            --bg-secondary:  #ffffff;
+            --bg-tertiary:   #eef0f5;
+            --text-primary:  #1a1a2e;
+            --text-secondary:#5a6478;
+            --accent:        #2563eb;
+            --accent-hover:  #1d4ed8;
+            --border:        #d1d5db;
+            --success:       #059669;
+            --warning:       #d97706;
+            --error:         #dc2626;
+            --info:          #2563eb;
+            --shadow:        rgba(0,0,0,0.08);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .conteneur {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* ── Barre latérale ── */
+        .barre_laterale {
+            width: 280px;
+            min-width: 220px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 8px var(--shadow);
+        }
+
+        .entete_barre {
+            padding: 14px 16px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .contenu_barre {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+
+        /* ── Statistiques ── */
+        .stats_grille {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            padding: 10px 10px 0;
+        }
+
+        .statistique {
+            background: var(--bg-tertiary);
+            padding: 10px 8px;
+            border-radius: 8px;
+            border-left: 3px solid var(--accent);
+            text-align: center;
+        }
+
+        .statistique .valeur {
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 22px;
+            line-height: 1.2;
+        }
+
+        .statistique .label {
+            color: var(--text-secondary);
+            font-size: 10px;
+            text-transform: uppercase;
+            margin-top: 2px;
+            letter-spacing: 0.3px;
+        }
+
+        /* ── Sections ── */
+        .section_titre {
+            padding: 10px 12px 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 0.8px;
+        }
+
+        /* ── Filtres ── */
+        .filtre {
+            margin: 4px 10px;
+        }
+
+        .filtre label {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .filtre select,
+        .filtre input {
+            width: 100%;
+            padding: 7px 10px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .filtre select:focus,
+        .filtre input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(37,99,235,0.12);
+        }
+
+        /* ── Boutons ── */
+        .bouton {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+
+        .bouton:hover {
+            background: var(--accent-hover);
+            box-shadow: 0 2px 6px rgba(37,99,235,0.25);
+        }
+
+        .bouton_secondaire {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .bouton_secondaire:hover {
+            background: #e2e6f0;
+        }
+
+        /* ── Zone principale ── */
+        .zone_principale {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .barre_outils {
+            height: 46px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 14px;
+            gap: 8px;
+            box-shadow: 0 1px 4px var(--shadow);
+        }
+
+        .zone_graphe {
+            flex: 1;
+            position: relative;
+            background: var(--bg-primary);
+            min-height: 0;
+        }
+
+        #graphe {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ── Panneau inférieur ── */
+        .panneau_inferieur {
+            height: 190px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 -1px 4px var(--shadow);
+        }
+
+        .onglets {
+            display: flex;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border);
+            padding: 0 4px;
+        }
+
+        .onglet {
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            border-bottom: 2px solid transparent;
+            transition: color 0.15s, border-color 0.15s;
+        }
+
+        .onglet:hover {
+            color: var(--accent);
+        }
+
+        .onglet.actif {
+            color: var(--accent);
+            border-bottom: 2px solid var(--accent);
+            font-weight: 700;
+        }
+
+        .contenu_panneau {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 12px;
+            font-size: 12px;
+        }
+
+        /* ── Détails nœud ── */
+        .details_noeud h3 {
+            color: var(--text-primary);
+            margin-bottom: 10px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .details_noeud p {
+            color: var(--text-secondary);
+            font-size: 12px;
+            margin-bottom: 5px;
+            line-height: 1.5;
+        }
+
+        .details_noeud strong {
+            color: var(--text-primary);
+        }
+
+        /* ── Items de liste ── */
+        .fichier_item {
+            padding: 6px 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-primary);
+            border-radius: 5px;
+            transition: background 0.12s;
+        }
+
+        .fichier_item:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .fichier_item .icone { font-size: 14px; }
+        .fichier_item .nom  { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* ── Badges langage ── */
+        .langage {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .langage-python     { background: #dbeafe; color: #1d4ed8; }
+        .langage-javascript { background: #fef9c3; color: #92400e; }
+        .langage-java       { background: #fde68a; color: #78350f; }
+        .langage-go         { background: #cffafe; color: #0e7490; }
+        .langage-rust       { background: #ffe4d6; color: #9a3412; }
+        .langage-csharp     { background: #ede9fe; color: #5b21b6; }
+        .langage-sql        { background: #fef3c7; color: #b45309; }
+        .langage-docker     { background: #e0f2fe; color: #0369a1; }
+
+        /* ── Légende ── */
+        .legende         { padding: 4px 10px 8px; }
+
+        .element_legende {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: var(--text-primary);
+            padding: 5px 8px;
+            background: var(--bg-tertiary);
+            border-radius: 5px;
+        }
+
+        .couleur_legende {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            margin-right: 10px;
+            flex-shrink: 0;
+        }
+
+        /* ── Relations ── */
+        .relation_detail {
+            background: var(--bg-tertiary);
+            padding: 7px 10px;
+            margin: 3px 0;
+            border-radius: 5px;
+            font-size: 11px;
+            border-left: 3px solid var(--accent);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .relation_detail .type   { color: var(--accent); font-weight: 700; }
+        .relation_detail .source,
+        .relation_detail .cible  { color: var(--text-primary); font-weight: 500; }
+        .relation_detail .fleche { color: var(--text-secondary); }
+
+        /* ── Logs ── */
+        .erreur_log {
+            background: #fef2f2;
+            border-left: 3px solid var(--error);
+            padding: 7px 10px;
+            margin: 3px 0;
+            border-radius: 5px;
+            font-size: 11px;
+            color: var(--error);
+        }
+
+        .avertissement_log {
+            background: #fffbeb;
+            border-left: 3px solid var(--warning);
+            padding: 7px 10px;
+            margin: 3px 0;
+            border-radius: 5px;
+            font-size: 11px;
+            color: var(--warning);
+        }
+
+        .couche_correction {
+            background: #f0fdf4;
+            border-left: 3px solid var(--success);
+            padding: 7px 10px;
+            margin: 3px 0;
+            border-radius: 5px;
+            font-size: 11px;
+            color: var(--success);
+        }
+
+        /* ── Indicateurs flottants ── */
+        .indicateur {
+            position: fixed;
+            top: 54px;
+            right: 18px;
+            background: var(--success);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 6px;
+            display: none;
+            z-index: 1000;
+            font-size: 12px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .indicateur.actif       { display: block; }
+        .indicateur_erreur      { background: var(--error); }
+    </style>
+</head>
+
+<body>
+    <div class="conteneur">
+
+        <!-- ══ Barre latérale ══ -->
+        <div class="barre_laterale">
+            <div class="entete_barre">
+                <span>🏗</span> Archiviz
+            </div>
+
+            <div class="contenu_barre">
+
+                <!-- Statistiques en grille 2×2 -->
+                <div class="stats_grille">
+                    <div class="statistique">
+                        <div class="valeur" id="nombre_noeuds">0</div>
+                        <div class="label">Composants</div>
+                    </div>
+                    <div class="statistique">
+                        <div class="valeur" id="nombre_aretes">0</div>
+                        <div class="label">Relations</div>
+                    </div>
+                    <div class="statistique">
+                        <div class="valeur" id="nombre_cycles">0</div>
+                        <div class="label">Cycles</div>
+                    </div>
+                    <div class="statistique">
+                        <div class="valeur" id="nombre_erreurs">0</div>
+                        <div class="label">Erreurs</div>
+                    </div>
+                </div>
+
+                <div class="section_titre">Filtres</div>
+
+                <div class="filtre">
+                    <label>Type de nœud</label>
+                    <select id="filtre_type">
+                        <option value="tous">Tous</option>
+                        <option value="dossier">Dossiers</option>
+                        <option value="fichier">Fichiers</option>
+                        <option value="module">Modules</option>
+                        <option value="classe">Classes</option>
+                        <option value="fonction">Fonctions</option>
+                        <option value="methode">Méthodes</option>
+                        <option value="service">Services</option>
+                        <option value="composant">Composants</option>
+                    </select>
+                </div>
+
+                <div class="filtre">
+                    <label>Langage</label>
+                    <select id="filtre_langage">
+                        <option value="tous">Tous</option>
+                        <option value="python">Python</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="java">Java</option>
+                        <option value="go">Go</option>
+                        <option value="rust">Rust</option>
+                        <option value="csharp">C#</option>
+                        <option value="sql">SQL</option>
+                        <option value="docker">Docker</option>
+                    </select>
+                </div>
+
+                <div class="filtre">
+                    <label>Recherche</label>
+                    <input type="text" id="recherche" placeholder="Rechercher un composant…">
+                </div>
+
+                <div class="filtre" style="margin-top:8px;">
+                    <button class="bouton" onclick="appliquer_filtres()" style="width:100%;">Appliquer</button>
+                    <button class="bouton bouton_secondaire" onclick="reinitialiser_vue()" style="width:100%;margin-top:6px;">Réinitialiser</button>
+                </div>
+
+                <div class="section_titre">Actions</div>
+                <div class="filtre">
+                    <button class="bouton bouton_secondaire" onclick="corriger_couches()" style="width:100%;">🔧 Corriger Couches</button>
+                </div>
+
+                <div class="section_titre">Légende</div>
+                <div class="legende">
+                    <div class="element_legende"><div class="couleur_legende" style="background:#6366f1;"></div><span>Dossiers</span></div>
+                    <div class="element_legende"><div class="couleur_legende" style="background:#0ea5e9;"></div><span>Fichiers</span></div>
+                    <div class="element_legende"><div class="couleur_legende" style="background:#10b981;"></div><span>Modules</span></div>
+                    <div class="element_legende"><div class="couleur_legende" style="background:#f59e0b;"></div><span>Classes</span></div>
+                    <div class="element_legende"><div class="couleur_legende" style="background:#ef4444;"></div><span>Fonctions / Méthodes</span></div>
+                    <div class="element_legende"><div class="couleur_legende" style="background:#8b5cf6;"></div><span>Services</span></div>
+                    <div class="element_legende"><div class="couleur_legende" style="background:#ec4899;"></div><span>API / Composants</span></div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ══ Zone principale ══ -->
+        <div class="zone_principale">
+
+            <div class="barre_outils">
+                <button class="bouton bouton_secondaire" onclick="zoom_in()"   title="Zoom +">➕</button>
+                <button class="bouton bouton_secondaire" onclick="zoom_out()"  title="Zoom -">➖</button>
+                <button class="bouton bouton_secondaire" onclick="fit_view()"  title="Ajuster">Ajuster</button>
+                <div style="flex:1;"></div>
+                <button class="bouton bouton_secondaire" onclick="exporter_graphe()" title="Exporter JSON">Exporter</button>
+            </div>
+
+            <div class="zone_graphe">
+                <div id="graphe"></div>
+            </div>
+
+            <!-- Panneau inférieur -->
+            <div class="panneau_inferieur">
+                <div class="onglets">
+                    <div class="onglet actif" onclick="changer_onglet('details')"   id="onglet_details">Détails</div>
+                    <div class="onglet"        onclick="changer_onglet('fichiers')"  id="onglet_fichiers">Fichiers</div>
+                    <div class="onglet"        onclick="changer_onglet('relations')" id="onglet_relations">Relations</div>
+                    <div class="onglet"        onclick="changer_onglet('erreurs')"   id="onglet_erreurs">Erreurs</div>
+                </div>
+
+                <div class="contenu_panneau" id="contenu_details">
+                    <div class="details_noeud" id="details_noeud" style="display:none;">
+                        <h3>Détails du nœud</h3>
+                        <p><strong>Nom :</strong> <span id="detail_nom"></span></p>
+                        <p><strong>Type :</strong> <span id="detail_type"></span></p>
+                        <p><strong>Langage :</strong> <span id="detail_langage"></span></p>
+                        <p><strong>Couche :</strong> <span id="detail_couche"></span></p>
+                        <p><strong>Chemin :</strong> <span id="detail_chemin"></span></p>
+                    </div>
+                    <p style="color:var(--text-secondary);font-size:12px;" id="details_vide">
+                        Sélectionnez un nœud pour voir ses détails.
+                    </p>
+                </div>
+
+                <div class="contenu_panneau" id="contenu_fichiers"  style="display:none;"><div id="liste_fichiers"></div></div>
+                <div class="contenu_panneau" id="contenu_relations" style="display:none;"><div id="liste_relations"></div></div>
+                <div class="contenu_panneau" id="contenu_erreurs"   style="display:none;"><div id="liste_erreurs"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="indicateur"              id="indicateur_maj">🔄 Mise à jour…</div>
+    <div class="indicateur indicateur_erreur" id="indicateur_erreur">⚠️ Erreur détectée</div>
+
+    <script>
+        let reseau = null;
+        let donnees_graphe = { noeuds: [], aretes: [] };
+        let websocket = null;
+        let onglet_actif = 'details';
+
+        /* ── Palette couleurs (thème clair) ── */
+        const COULEURS_TYPE = {
+            dossier:            { bg: '#6366f1', border: '#4338ca' },
+            fichier:            { bg: '#0ea5e9', border: '#0369a1' },
+            module:             { bg: '#10b981', border: '#047857' },
+            classe:             { bg: '#f59e0b', border: '#b45309' },
+            fonction:           { bg: '#ef4444', border: '#b91c1c' },
+            methode:            { bg: '#ef4444', border: '#b91c1c' },
+            variable:           { bg: '#6b7280', border: '#374151' },
+            interface:          { bg: '#8b5cf6', border: '#5b21b6' },
+            table_base_donnees: { bg: '#10b981', border: '#047857' },
+            service:            { bg: '#8b5cf6', border: '#5b21b6' },
+            conteneur:          { bg: '#0ea5e9', border: '#0369a1' },
+            point_terminal_api: { bg: '#ec4899', border: '#9d174d' },
+            composant:          { bg: '#ec4899', border: '#9d174d' }
+        };
+
+        const COULEURS_ARETE = {
+            import:        '#6366f1',
+            appel:         '#10b981',
+            heritage:      '#f59e0b',
+            implementation:'#ef4444',
+            dependance:    '#8b5cf6'
+        };
+
+        /* ── Initialiser le graphe vis-network ── */
+        function initialiser_graphe() {
+            const conteneur = document.getElementById('graphe');
+            const donnees = {
+                nodes: new vis.DataSet(donnees_graphe.noeuds),
+                edges: new vis.DataSet(donnees_graphe.aretes)
+            };
+
+            const options = {
+                nodes: {
+                    shape: 'box',
+                    margin: { top: 8, bottom: 8, left: 12, right: 12 },
+                    font: {
+                        size: 13,
+                        face: 'Segoe UI',
+                        color: '#ffffff'   /* texte blanc sur fond coloré */
+                    },
+                    borderWidth: 2,
+                    shadow: {
+                        enabled: true,
+                        color: 'rgba(0,0,0,0.12)',
+                        size: 6,
+                        x: 2,
+                        y: 3
+                    }
+                },
+                edges: {
+                    width: 2,
+                    smooth: { type: 'cubicBezier', roundness: 0.4 },
+                    arrows: {
+                        to: { enabled: true, scaleFactor: 1.0, type: 'arrow' }
+                    },
+                    color: {
+                        color: '#6366f1',
+                        highlight: '#2563eb',
+                        hover: '#10b981',
+                        opacity: 0.85
+                    }
+                },
+                physics: {
+                    stabilization: { iterations: 150 },
+                    barnesHut: {
+                        gravitationalConstant: -4000,
+                        springConstant: 0.05,
+                        springLength: 140,
+                        damping: 0.12
+                    }
+                },
+                interaction: {
+                    hover: true,
+                    tooltipDelay: 120,
+                    zoomView: true,
+                    dragView: true,
+                    navigationButtons: false,
+                    keyboard: true
+                },
+                layout: {
+                    improvedLayout: true
+                }
+            };
+
+            reseau = new vis.Network(conteneur, donnees, options);
+
+            reseau.on('click', function(p) {
+                if (p.nodes.length > 0) {
+                    const id = p.nodes[0];
+                    afficher_details_noeud(id);
+                    mettre_en_surbrillance_relations(id);
+                } else {
+                    /* clic dans le vide → restaurer tout le graphe */
+                    reinitialiser_vue_graphe();
+                }
+            });
+
+            reseau.on('hoverNode', () => reseau.canvas.body.container.style.cursor = 'pointer');
+            reseau.on('blurNode',  () => reseau.canvas.body.container.style.cursor = 'default');
+        }
+
+        /* ── Construire un objet nœud vis depuis les données API ── */
+        function construire_noeud_vis(n) {
+            const palette = COULEURS_TYPE[n.type_noeud] || { bg: '#6b7280', border: '#374151' };
+            return {
+                id:     n.identifiant,
+                label:  n.nom,
+                title:  `<b>${n.nom}</b><br>Type : ${n.type_noeud}<br>Couche : ${n.couche || '—'}<br>${n.chemin || ''}`,
+                color: {
+                    background: palette.bg,
+                    border:     palette.border,
+                    highlight:  { background: palette.bg,   border: '#1a1a2e' },
+                    hover:      { background: palette.border, border: '#1a1a2e' }
+                },
+                group:   n.type_noeud,
+                langage: n.langage,
+                couche:  n.couche,
+                chemin:  n.chemin
+            };
+        }
+
+        /* ── Construire un objet arête vis depuis les données API ── */
+        function construire_arete_vis(a) {
+            return {
+                from:       a.source,
+                to:         a.cible,
+                title:      `<b>${a.type_arete}</b><br>Force : ${a.force || 'normale'}`,
+                color:      { color: COULEURS_ARETE[a.type_arete] || '#6366f1', opacity: 0.85 },
+                type_arete: a.type_arete
+            };
+        }
+
+        /* ── Charger le graphe depuis l'API ── */
+        async function charger_graphe() {
+            try {
+                const rep = await fetch('/api/graphe');
+                if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+                const donnees = await rep.json();
+
+                donnees_graphe.noeuds = (donnees.noeuds || []).map(construire_noeud_vis);
+                donnees_graphe.aretes = (donnees.aretes || []).map(construire_arete_vis);
+
+                if (reseau) {
+                    reseau.setData({
+                        nodes: new vis.DataSet(donnees_graphe.noeuds),
+                        edges: new vis.DataSet(donnees_graphe.aretes)
+                    });
+                } else {
+                    initialiser_graphe();
+                }
+
+                mettre_a_jour_statistiques(donnees.statistiques || {});
+                afficher_liste_fichiers();
+                afficher_liste_relations();
+
+            } catch (err) {
+                console.error('Erreur chargement graphe:', err);
+                afficher_erreur('Impossible de charger le graphe');
+            }
+        }
+
+        /* ── Statistiques ── */
+        function mettre_a_jour_statistiques(stats) {
+            document.getElementById('nombre_noeuds').textContent  = stats.nombre_noeuds  ?? 0;
+            document.getElementById('nombre_aretes').textContent  = stats.nombre_aretes  ?? 0;
+            document.getElementById('nombre_cycles').textContent  = stats.nombre_cycles  ?? 0;
+            document.getElementById('nombre_erreurs').textContent = stats.nombre_erreurs ?? 0;
+        }
+
+        /* ── Détails nœud ── */
+        function afficher_details_noeud(id) {
+            const n = donnees_graphe.noeuds.find(x => x.id === id);
+            if (!n) return;
+            document.getElementById('detail_nom').textContent     = n.label;
+            document.getElementById('detail_type').textContent    = n.group;
+            document.getElementById('detail_langage').textContent = n.langage || 'N/A';
+            document.getElementById('detail_couche').textContent  = n.couche  || 'Non définie';
+            document.getElementById('detail_chemin').textContent  = n.chemin  || 'N/A';
+            document.getElementById('details_noeud').style.display = 'block';
+            document.getElementById('details_vide').style.display  = 'none';
+            changer_onglet('details');
+        }
+
+        /* ── Surbrillance des voisins ── */
+        function mettre_en_surbrillance_relations(id) {
+            const voisins = new Set([id]);
+            donnees_graphe.aretes.forEach(a => {
+                if (a.from === id) voisins.add(a.to);
+                if (a.to   === id) voisins.add(a.from);
+            });
+            reseau.setData({
+                nodes: new vis.DataSet(donnees_graphe.noeuds.filter(n => voisins.has(n.id))),
+                edges: new vis.DataSet(donnees_graphe.aretes.filter(a => voisins.has(a.from) && voisins.has(a.to)))
+            });
+        }
+
+        /* ── Restaurer le graphe complet (sans filtres) ── */
+        function reinitialiser_vue_graphe() {
+            if (!reseau) return;
+            reseau.setData({
+                nodes: new vis.DataSet(donnees_graphe.noeuds),
+                edges: new vis.DataSet(donnees_graphe.aretes)
+            });
+        }
+
+        /* ── Liste fichiers ── */
+        function afficher_liste_fichiers() {
+            const c = document.getElementById('liste_fichiers');
+            const items = donnees_graphe.noeuds.filter(n => n.group === 'fichier' || n.group === 'module');
+            if (!items.length) {
+                c.innerHTML = '<p style="color:var(--text-secondary)">Aucun fichier détecté.</p>';
+                return;
+            }
+            c.innerHTML = items.map(f => `
+                <div class="fichier_item" onclick="aller_vers_noeud('${f.id}')">
+                    <span class="icone">${f.group === 'module' ? '📦' : '📄'}</span>
+                    <span class="nom">${f.label}</span>
+                    ${f.langage ? `<span class="langage langage-${f.langage}">${f.langage}</span>` : ''}
+                </div>
+            `).join('');
+        }
+
+        /* ── Liste relations ── */
+        function afficher_liste_relations() {
+            const c = document.getElementById('liste_relations');
+            if (!donnees_graphe.aretes.length) {
+                c.innerHTML = '<p style="color:var(--text-secondary)">Aucune relation détectée.</p>';
+                return;
+            }
+            c.innerHTML = donnees_graphe.aretes.map(a => {
+                const src = donnees_graphe.noeuds.find(n => n.id === a.from);
+                const dst = donnees_graphe.noeuds.find(n => n.id === a.to);
+                return `
+                    <div class="relation_detail">
+                        <span class="source">${src ? src.label : a.from}</span>
+                        <span class="fleche">→</span>
+                        <span class="type">${a.type_arete}</span>
+                        <span class="fleche">→</span>
+                        <span class="cible">${dst ? dst.label : a.to}</span>
+                    </div>`;
+            }).join('');
+        }
+
+        /* ── Navigation vers nœud ── */
+        function aller_vers_noeud(id) {
+            if (!reseau) return;
+            reinitialiser_vue_graphe();
+            setTimeout(() => {
+                reseau.selectNodes([id]);
+                reseau.focus(id, { scale: 1.5, animation: { duration: 400 } });
+                afficher_details_noeud(id);
+            }, 50);
+        }
+
+        /* ── Onglets ── */
+        function changer_onglet(onglet) {
+            document.querySelectorAll('.onglet').forEach(o => o.classList.remove('actif'));
+            document.querySelectorAll('.contenu_panneau').forEach(c => c.style.display = 'none');
+            document.getElementById(`onglet_${onglet}`).classList.add('actif');
+            document.getElementById(`contenu_${onglet}`).style.display = 'block';
+            onglet_actif = onglet;
+        }
+
+        /* ── Filtres ── */
+        function appliquer_filtres() {
+            if (!reseau) return;
+            const type    = document.getElementById('filtre_type').value;
+            const langage = document.getElementById('filtre_langage').value;
+            const rech    = document.getElementById('recherche').value.toLowerCase().trim();
+
+            const noeuds_f = donnees_graphe.noeuds.filter(n => {
+                const ok_type    = type    === 'tous' || n.group   === type;
+                const ok_langage = langage === 'tous' || n.langage === langage;
+                const ok_rech    = !rech   || n.label.toLowerCase().includes(rech);
+                return ok_type && ok_langage && ok_rech;
+            });
+
+            const ids = new Set(noeuds_f.map(n => n.id));
+            const aretes_f = donnees_graphe.aretes.filter(a => ids.has(a.from) && ids.has(a.to));
+
+            reseau.setData({
+                nodes: new vis.DataSet(noeuds_f),
+                edges: new vis.DataSet(aretes_f)
+            });
+        }
+
+        /* ── Réinitialiser filtres + vue ── */
+        function reinitialiser_vue() {
+            document.getElementById('filtre_type').value    = 'tous';
+            document.getElementById('filtre_langage').value = 'tous';
+            document.getElementById('recherche').value      = '';
+            reinitialiser_vue_graphe();
+            document.getElementById('details_noeud').style.display = 'none';
+            document.getElementById('details_vide').style.display  = 'block';
+        }
+
+        /* ── Zoom ── */
+        function zoom_in()  { reseau && reseau.moveTo({ scale: reseau.getScale() * 1.25 }); }
+        function zoom_out() { reseau && reseau.moveTo({ scale: reseau.getScale() / 1.25 }); }
+        function fit_view() { reseau && reseau.fit({ animation: { duration: 400 } }); }
+
+        /* ── Export JSON ── */
+        function exporter_graphe() {
+            const blob = new Blob([JSON.stringify({ noeuds: donnees_graphe.noeuds, aretes: donnees_graphe.aretes }, null, 2)], { type: 'application/json' });
+            const url  = URL.createObjectURL(blob);
+            const a    = document.createElement('a');
+            a.href = url; a.download = 'archiviz_graphe.json'; a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        /* ── Corriger couches ── */
+        async function corriger_couches() {
+            try {
+                const rep = await fetch('/api/corriger_couches', { method: 'POST' });
+                const res = await rep.json();
+                afficher_corrections(res);
+                charger_graphe();
+            } catch (err) {
+                afficher_erreur('Impossible de corriger les couches');
+            }
+        }
+
+        function afficher_corrections(res) {
+            const c = document.getElementById('liste_erreurs');
+            changer_onglet('erreurs');
+            c.innerHTML = `
+                <div class="couche_correction">
+                    <strong>Correction terminée :</strong> ${res.corrigees || 0} corrigées, ${res.echouees || 0} échouées.
+                </div>
+                ${(res.details || []).map(d => `
+                    <div class="couche_correction">
+                        <strong>${d.noeud} :</strong> ${d.ancienne_couche} → ${d.nouvelle_couche}
+                    </div>`).join('')}
+            `;
+        }
+
+        /* ── Indicateur & erreur ── */
+        function afficher_erreur(msg) {
+            const el = document.getElementById('indicateur_erreur');
+            el.textContent = '⚠️ ' + msg;
+            el.classList.add('actif');
+            setTimeout(() => el.classList.remove('actif'), 3500);
+        }
+
+        function afficher_indicateur_maj() { document.getElementById('indicateur_maj').classList.add('actif'); }
+        function masquer_indicateur_maj()  { document.getElementById('indicateur_maj').classList.remove('actif'); }
+
+        /* ── WebSocket ── */
+        function connecter_websocket() {
+            const proto  = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            websocket    = new WebSocket(`${proto}//${location.host}/ws`);
+
+            websocket.onmessage = function(evt) {
+                const msg = JSON.parse(evt.data);
+
+                if (msg.type === 'graphe_complet') {
+                    donnees_graphe.noeuds = (msg.donnees.noeuds || []).map(construire_noeud_vis);
+                    donnees_graphe.aretes = (msg.donnees.aretes || []).map(construire_arete_vis);
+                    if (reseau) {
+                        reseau.setData({
+                            nodes: new vis.DataSet(donnees_graphe.noeuds),
+                            edges: new vis.DataSet(donnees_graphe.aretes)
+                        });
+                    } else {
+                        initialiser_graphe();
+                    }
+                    mettre_a_jour_statistiques(msg.donnees.statistiques || {});
+                    afficher_liste_fichiers();
+                    afficher_liste_relations();
+                }
+
+                if (msg.type === 'modification_fichier') {
+                    afficher_indicateur_maj();
+                    setTimeout(() => { charger_graphe(); masquer_indicateur_maj(); }, 600);
+                }
+
+                if (msg.type === 'erreur') afficher_erreur(msg.message);
+            };
+
+            websocket.onclose = () => setTimeout(connecter_websocket, 5000);
+            websocket.onerror = (e) => console.error('WS erreur:', e);
+        }
+
+        /* ── Démarrage ── */
+        document.addEventListener('DOMContentLoaded', () => {
+            charger_graphe();
+            connecter_websocket();
+        });
+    </script>
+</body>
+</html>
