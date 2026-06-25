@@ -44,10 +44,10 @@ class UserService:
     def __init__(self, repository: UserRepository):
         self.repository = repository
     
-    def get_all_users(self) -> List[User]:
+    def recuperation_utilisateurs(self) -> List[User]:
         return self.repository.find_all()
     
-    def create_user(self, name: str) -> User:
+    def creationuutilisateurs(self, name: str) -> User:
         user = User(name=name)
         return self.repository.save(user)
 ```

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version = "0.1.0"
 description = "Visualisation interactive et en temps réel de l'architecture de projets logiciels multi-langages"
 readme = "README.md"
 requires-python = ">=3.9"
-license = {text = "MIT"}
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
 authors = [
     {name = "Archiviz Team"}
 ]
@@ -16,7 +17,6 @@ keywords = ["architecture", "visualisation", "code", "multi-langages", "analyse"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
@@ -68,6 +68,10 @@ where = ["src"]
 
 [tool.setuptools.package-dir]
 "" = "src"
+
+[tool.setuptools.package-data]
+"archiviz.interface_web" = ["*.html", "*.css", "*.js"]
+"archiviz" = ["py.typed"]
 
 [tool.black]
 line-length = 100
